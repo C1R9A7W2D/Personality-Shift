@@ -154,6 +154,7 @@ public class Player : MonoBehaviour
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        SceneManager.LoadScene("RollRewardPrototypeScene");
+        if (collision.gameObject.tag != "Level Finish")
+            SceneManager.LoadScene("RollRewardPrototypeScene");
     }
 }
