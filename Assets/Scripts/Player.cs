@@ -1,13 +1,9 @@
-using System;
 using System.Collections;
-using System.Collections.Generic;
 using System.Linq;
-using Unity.VectorGraphics;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
-using Random = UnityEngine.Random;
 
 public class Player : MonoBehaviour
 {
@@ -17,37 +13,35 @@ public class Player : MonoBehaviour
     InputActionReference jumpAction;
     [SerializeField]
     InputActionReference worldSwitchAction;
+    [SerializeField]
+    InputActionReference rollAction;
 
     [SerializeField]
     private float speed;
     [SerializeField]
     private float jumpForce;
     [SerializeField]
-    private float speedCoefficient;
+    private float rollForce;
     [SerializeField]
     private Text scoreText;
-    private Vector2 velocity;
-    private bool isGrounded;
-    private float xMax;
     private Rigidbody2D rigidbody2d;
-    private SpriteRenderer spriteRenderer;
     private Animator animator;
-    private int score;
     private float moveX;
     private bool isInWorld1 = true;
+    private bool isGrounded;
+    private bool isRolling = false;
 
-    GameObject[] world1Objects;
-    GameObject[] world2Objects;
+    private GameObject[] world1Objects;
+    private GameObject[] world2Objects;
 
     private void Awake()
     {
         rigidbody2d = GetComponent<Rigidbody2D>();
-        spriteRenderer = GetComponent<SpriteRenderer>();
         animator = GetComponent<Animator>();
-        xMax = Camera.main.orthographicSize * Camera.main.aspect;
 
         moveAction.action.Enable();
         jumpAction.action.Enable();
+        rollAction.action.Enable();
 
         world1Objects = GameObject.FindGameObjectsWithTag("World 1");
         world2Objects = GameObject.FindGameObjectsWithTag("World 2");
@@ -71,24 +65,10 @@ public class Player : MonoBehaviour
             Jump();
 
         if (worldSwitchAction.action.WasPressedThisFrame())
-        {
-            if (isInWorld1)
-            {
-                foreach (var obj in world1Objects)
-                    obj.SetActive(false);
-                foreach (var obj in world2Objects)
-                    obj.SetActive(true);
-            }
-            else
-            {
-                foreach (var obj in world1Objects)
-                    obj.SetActive(true);
-                foreach (var obj in world2Objects)
-                    obj.SetActive(false);
-            }
+            SwitchWorld();
 
-            isInWorld1 = !isInWorld1;
-        }
+        if (rollAction.action.WasPressedThisFrame() && !isRolling)
+            Roll();
     }
 
     private void Jump()
@@ -98,14 +78,70 @@ public class Player : MonoBehaviour
         isGrounded = false;
     }
 
+    private void SwitchWorld()
+    {
+        if (isInWorld1)
+        {
+            foreach (var obj in world1Objects)
+                obj.SetActive(false);
+            foreach (var obj in world2Objects)
+                obj.SetActive(true);
+        }
+        else
+        {
+            foreach (var obj in world1Objects)
+                obj.SetActive(true);
+            foreach (var obj in world2Objects)
+                obj.SetActive(false);
+        }
+
+        isInWorld1 = !isInWorld1;
+    }
+
+    private void Roll()
+    {
+        StartCoroutine(RollAction(1f));
+    }
+
+    private IEnumerator RollAction(float interval)
+    {
+        StartRolling();
+        yield return new WaitForSeconds(interval);
+        FinishRolling();
+    }
+
+    private void StartRolling()
+    {
+        isRolling = true;
+
+        if (isGrounded)
+            GroundRoll();
+
+        transform.localScale = new Vector3(transform.localScale.x, transform.localScale.y / 2);
+    }
+
+    private void GroundRoll()
+    {
+        rigidbody2d.linearVelocity = new Vector2(0, rigidbody2d.linearVelocity.y);
+        Vector3 direction = moveX >= 0 ? transform.right : -transform.right;
+        rigidbody2d.AddForce(direction * rollForce, ForceMode2D.Impulse);
+    }
+
+    private void FinishRolling()
+    {
+        isRolling = false;
+        transform.localScale = new Vector3(transform.localScale.x, transform.localScale.y * 2);
+    }
+
     private void FixedUpdate()
     {
-        rigidbody2d.linearVelocity = new Vector2(moveX * speed, rigidbody2d.linearVelocity.y);
+        if (!isRolling)
+            rigidbody2d.linearVelocity = new Vector2(moveX * speed, rigidbody2d.linearVelocity.y);
     }
 
     private void OnCollisionEnter2D(Collision2D collision)
     {
-        if (!isGrounded && CollisionWithAnyWorld(collision))
+        if (!isGrounded)
         {
             isGrounded = collision.contacts.All(c => c.point.y < transform.position.y);
         }
@@ -113,17 +149,12 @@ public class Player : MonoBehaviour
 
     private void OnCollisionExit2D(Collision2D collision)
     {
-        if (CollisionWithAnyWorld(collision))
-            isGrounded = !collision.contacts.All(c => c.point.y > transform.position.y);
-    }
-
-    private static bool CollisionWithAnyWorld(Collision2D collision)
-    {
-        return true;
+        isGrounded = !collision.contacts.All(c => c.point.y > transform.position.y);
     }
 
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        SceneManager.LoadScene("PrototypeScene");
+        if (collision.gameObject.tag != "Level Finish")
+            SceneManager.LoadScene("RollRewardPrototypeScene");
     }
 }
