@@ -1,22 +1,15 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 public class LevelFinish : MonoBehaviour
 {
     [SerializeField]
-    GameObject finishCanvas;
-
-    public void SelectUpgrade(int index)
-    {
-        print("selected" + index);
-    }
-
-    public void SelectUpgrade()
-    {
-        SelectUpgrade(0);
-    }
+    private GameObject finishCanvasPrefab;
+    private GameObject finishCanvas;
 
     private void Start()
     {
+        finishCanvas = Instantiate(finishCanvasPrefab);
         finishCanvas.SetActive(false);
     }
 
